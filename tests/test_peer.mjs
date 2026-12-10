@@ -78,6 +78,15 @@ test("cycle detection blocks loading the same peer twice", () => {
   assert.equal(detectCycle(loaded, "http://peer.example/rail"), false);
 });
 
+test("a fresh budget resets elapsed time for a new operation", () => {
+  const stale = freshBudget();
+  const muchLater = stale.startedAt + LIMITS.maxElapsedMs + 1000;
+  assert.throws(() => checkBudget(stale, "fetch", LIMITS, muchLater), /elapsed time/);
+
+  const fresh = freshBudget();
+  assert.doesNotThrow(() => checkBudget(fresh, "fetch", LIMITS, fresh.startedAt));
+});
+
 test("budget stops over-budget invocations, fetches, and timeouts", () => {
   const budget = freshBudget();
   for (let i = 0; i < LIMITS.maxInvocations; i++) checkBudget(budget, "invoke");

@@ -114,6 +114,10 @@ function askConsent(parsed) {
  */
 async function loadPeerNetwork(rawUrl) {
   const parsed = parsePeerUrl(rawUrl);
+  // A budget belongs to one operation, not to the page's lifetime. Starting
+  // it here avoids tripping the elapsed-time limit after the page has been
+  // open for a while.
+  state.budget = freshBudget();
 
   if (state.deniedOrigins.has(parsed.origin)) {
     throw new Error(`origin ${parsed.origin} was denied earlier in this session`);

@@ -6,7 +6,7 @@ export const LIMITS = Object.freeze({
   maxDepth: 2,
   maxInvocations: 6,
   maxRemoteFetches: 4,
-  maxElapsedMs: 30_000,
+  maxElapsedMs: 120_000,
 });
 
 /**
