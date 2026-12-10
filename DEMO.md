@@ -1,39 +1,77 @@
 # Demo and submission notes
 
-## The two-minute demo
+## Included assets
 
-1. **0:00–0:15** — Show the site. "Your agents, your keys, your hardware. The
-   network is described by public JSON and runs in the browser."
-2. **0:15–0:40** — In the BYOK panel, enter a cloud key. Send a question.
-   Point to the status panel: `served by cloud · ok`.
-3. **0:40–1:10** — Clear the key (or point the primary at a dead endpoint) and
-   send another question. Status flips to `local · no_primary_key` or
-   `local · primary_429`. The answer still arrives.
-4. **1:10–1:35** — Open the trust panel: key sent only to your router, no
-   private context forwarded, no peer origins contacted.
-5. **1:35–2:00** — Show `/status` and the repo: one command reproduces the
-   whole setup.
+- `demo/walkthrough.mp4` — 72-second silent screen recording of the real site
+  doing cloud → local failover. Add **your own voiceover**; the contest rules
+  require a human voiceover and disallow AI-generated narration.
+- `demo/shot-1-cloud.png` — first question, served by cloud.
+- `demo/shot-2-failover.png` — second question after a 429, served by local.
+- `demo/shot-3-preview.png` — public-page preview mode.
+
+The recording uses a deterministic mock cloud router: it answers the first
+question, then returns 429 for the rest of the session. No real key is used.
+The local answers come from a real `qwen2.5:1.5b` model running in Ollama.
+
+## Voiceover script (timed to `walkthrough.mp4`)
+
+Read at a normal pace; the pauses in the footage are deliberate.
+
+**0:00–0:08 — introduce**
+> "This is Failboat. It's an open agentic website: the agent network is public
+> JSON, it runs in the browser, and the visitor chooses the model provider."
+
+**0:08–0:13 — BYOK**
+> "I supply my own cloud key. It stays in my browser and goes only to the
+> router I chose — no peer site ever sees it."
+
+**0:13–0:28 — cloud answer**
+> "The first question runs through the network: a responder, then a reviewer.
+> The badge says 'cloud, ok' — the cloud model answered both turns."
+
+**0:28–0:50 — failover**
+> "Now the cloud router starts rejecting requests with a 429. Watch the badge
+> flip to 'local, primary-429'. The same agents keep answering, this time on
+> my own machine. The key was dropped from the retried request entirely."
+
+**0:50–1:00 — trust**
+> "The trust panel shows what happened: the key went only to my router, no
+> private context was forwarded, and no peer origin was contacted."
+
+**1:00–1:12 — preview and close**
+> "For a static public page, there's an honestly labelled preview mode that
+> contacts no model at all. Your agents, your keys, your hardware — even when
+> the cloud disappears."
+
+## Reproducing the recording
+
+```bash
+# Terminal 1: mock cloud that succeeds twice, then returns 429
+MOCK_LABEL=CLOUD MOCK_FAIL_AFTER=2 MOCK_CHAT_STATUS=429 \
+  uv run uvicorn scripts.mock_ollama:app --port 11435
+
+# Terminal 2: Failboat pointed at that mock primary
+FAILBOAT_PRIMARY_BASE_URL=http://127.0.0.1:11435/v1 \
+  uv run uvicorn failboat.app:app --port 8000
+
+# Open http://localhost:8000/app/, enter any key, and ask two questions.
+```
+
+For the fully real version, use an actual cloud key in place of the mock and
+run `bash scripts/setup-local.sh` for the Ollama side.
 
 ## Reproducing without a real cloud key
 
-Start the mock primary (returns 429) and a mock Ollama:
-
-```bash
-MOCK_CHAT_STATUS=429 uv run uvicorn scripts.mock_ollama:app --port 11435
-uv run uvicorn scripts.mock_ollama:app --port 11434
-FAILBOAT_PRIMARY_BASE_URL=http://127.0.0.1:11435/v1 \
-  uv run uvicorn failboat.app:app --port 8000
-```
-
-Then open <http://localhost:8000/app/>. The chat will show `local · primary_429`.
+Use the mock commands above. The chat will show `local · primary_429` on the
+second question.
 
 ## Public URL for judges
 
 A static host cannot run the daemon, so the public site includes a clearly
 labelled **Preview mode** that simulates streaming in the browser and contacts
 no router. Enable it in the BYOK panel. This keeps the live site interactive
-without pretending a model was called. The real failover is shown in the video
-and reproduced by the repo's setup script.
+without pretending a model was called. The real failover is shown in the
+video and reproduced by the repo's setup script.
 
 For a fully live public deployment, put the daemon behind HTTPS and add the
 site's origin to `FAILBOAT_ALLOWED_ORIGINS`.
