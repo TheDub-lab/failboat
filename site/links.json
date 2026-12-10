@@ -1,6 +1,7 @@
 {
   "version": 1,
   "networks": {
-    "lifeboat": {}
+    "lifeboat": {},
+    "transit": "https://thedub-lab.github.io/failboat-peer-site/transit"
   }
 }

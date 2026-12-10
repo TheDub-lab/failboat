@@ -87,6 +87,12 @@ whose `agent-manifest.json` is fetched. Starting the included peer site:
 uv run uvicorn scripts.peer_site:app --port 8002 --host 127.0.0.1
 ```
 
+A published version is also available at:
+
+```
+https://thedub-lab.github.io/failboat-peer-site/transit
+```
+
 The runtime follows the spec's trust boundary:
 
 - **Consent first** — a dialog names the origin and purpose before any fetch.

@@ -48,7 +48,9 @@ Read at a normal pace; the pauses in the footage are deliberate.
 ## Optional companion clip: peer linking
 
 `demo/peer-linking.mp4` shows a second site's network loading after explicit
-consent and answering on the caller's local model. To record it:
+consent and answering on the caller's local model. The published peer is at
+`https://thedub-lab.github.io/failboat-peer-site/transit`; its source is
+https://github.com/TheDub-lab/failboat-peer-site. To record it locally:
 
 ```bash
 uv run uvicorn scripts.peer_site:app --port 8002 --host 127.0.0.1
