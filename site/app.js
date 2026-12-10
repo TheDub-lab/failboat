@@ -236,17 +236,36 @@ async function runNetwork(prompt) {
   let last = { servedBy: "unknown", reason: "unknown" };
 
   try {
-    for (const ref of front.tools || []) {
+    for (const [index, ref] of (front.tools || []).entries()) {
       const agent = state.network.tools.find((t) => t.name === ref);
       const body = addMessage(agent.name, "agent");
-      const call = await callModel(agent, messages);
+      // Downstream agents are told about upstream output in a user message.
+      // Passing it as an assistant message makes small instruct models return
+      // an empty turn (they treat the transcript as already complete).
+      const callMessages = index === 0
+        ? messages
+        : [
+            ...messages,
+            {
+              role: "user",
+              content:
+                `The previous agent produced this draft:\n\n"""${messages.at(-1).content}"""\n\n` +
+                "Do your job on this draft. Return only your final answer.",
+            },
+          ];
+      const call = await callModel(agent, callMessages);
       last = { servedBy: call.servedBy, reason: call.reason };
       const answer = await readStream(call.stream, (delta) => {
         body.textContent += delta;
         transcript.scrollTop = transcript.scrollHeight;
       });
-      body.textContent = answer || "(no answer)";
-      messages.push({ role: "assistant", content: `[${agent.name}] ${answer}` });
+      if (!answer) {
+        body.textContent =
+          "The selected model returned an empty response. No answer was produced.";
+        throw new Error("Model returned an empty response; no answer was produced.");
+      }
+      body.textContent = answer;
+      messages.push({ role: "assistant", content: answer });
     }
     setServed(last.servedBy, last.reason);
   } catch (error) {
