@@ -138,7 +138,10 @@ async function loadPeerNetwork(rawUrl) {
   const manifestResponse = await fetch(manifestUrl); // no Authorization header
   state.contactedOrigins.add(parsed.origin);
   if (!manifestResponse.ok) {
-    throw new Error(`peer manifest returned ${manifestResponse.status}`);
+    throw new Error(
+      `peer manifest returned ${manifestResponse.status} at ${manifestUrl}. ` +
+      "The URL must end with the network name and the site's agent-manifest.json must be one level above it."
+    );
   }
   const manifest = await manifestResponse.json();
 
@@ -515,6 +518,11 @@ $("chat-form").addEventListener("submit", async (event) => {
 });
 
 // ---- init ---------------------------------------------------------------
+
+const PUBLISHED_PEER = "https://thedub-lab.github.io/failboat-peer-site/transit";
+const onPublishedSite = location.hostname.endsWith("github.io");
+$("peer-url").placeholder = onPublishedSite ? PUBLISHED_PEER : "http://127.0.0.1:8002/transit";
+if (onPublishedSite) $("peer-url").value = PUBLISHED_PEER;
 
 $("router-url").value = state.profile.routerUrl;
 $("api-key").value = state.profile.apiKey;
