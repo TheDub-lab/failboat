@@ -1,5 +1,15 @@
-// A minimal browser runtime for the published Failboat agent network.
-// The graph comes from public JSON; inference comes from the visitor's router.
+// A minimal browser runtime for portable agent networks.
+// Graphs come from public JSON; inference always comes from the visitor's router.
+
+import {
+  parsePeerUrl,
+  resolveManifestEntry,
+  resolveDefinitionUrl,
+  validateNetwork,
+  detectCycle,
+  freshBudget,
+  checkBudget,
+} from "./peer.js";
 
 const STORE_KEY = "failboat.byok";
 const PREVIEW_KEY = "failboat.preview";
@@ -7,15 +17,20 @@ const DEFAULT_ROUTER =
   location.port === "8000" ? `${location.origin}/v1` : "http://localhost:8000/v1";
 
 const state = {
-  manifest: null,
-  network: null,
+  networks: [],
+  activeIndex: 0,
   profile: loadProfile(),
   preview: localStorage.getItem(PREVIEW_KEY) === "true",
+  contactedOrigins: new Set(),
+  deniedOrigins: new Set(),
+  loadedUrls: new Set(),
+  budget: freshBudget(),
 };
 
 const $ = (id) => document.getElementById(id);
 const trim = (s) => s.trim().replace(/\/+$/, "");
 const baseUrl = () => trim(state.profile.routerUrl).replace(/\/v1$/, "");
+const activeNetwork = () => state.networks[state.activeIndex];
 
 function loadProfile() {
   try {
@@ -40,44 +55,138 @@ function authHeader() {
     : `Bearer ${state.profile.apiKey}`;
 }
 
-// ---- publication loading ------------------------------------------------
+// ---- publication loading -------------------------------------------------
 
-async function loadNetwork() {
+async function loadLocalNetwork() {
   try {
     const manifestResponse = await fetch("agent-manifest.json");
     if (!manifestResponse.ok) throw new Error("manifest unavailable");
     const manifest = await manifestResponse.json();
-    state.manifest = manifest;
-
     const entry = manifest.networks?.[0];
     if (!entry) throw new Error("manifest has no networks");
-    const response = await fetch(entry.hocon);
-    if (!response.ok) throw new Error("network definition unavailable");
-    const network = await response.json();
 
-    validate(network, entry.front_man);
-    state.network = network;
-    renderNetwork(network);
+    const definitionUrl = resolveDefinitionUrl(location.href, entry.hocon);
+    const response = await fetch(definitionUrl);
+    if (!response.ok) throw new Error("network definition unavailable");
+    const definition = await response.json();
+
+    validateNetwork(definition, entry.front_man);
+    state.networks.push({
+      name: definition.metadata?.name || entry.name,
+      definition,
+      origin: location.origin,
+      url: definitionUrl,
+      source: "local",
+    });
+    state.activeIndex = 0;
+    renderNetwork();
   } catch (error) {
     $("network-badge").textContent = "error";
     $("network-description").textContent = `Could not load agent network: ${error.message}`;
   }
 }
 
-function validate(network, expectedFront) {
-  const tools = network.tools;
-  if (!Array.isArray(tools) || tools.length === 0) throw new Error("no agents");
-  const frontName = network.metadata?.front_man || expectedFront;
-  const front = tools.find((t) => t.name === frontName);
-  if (!front) throw new Error(`front agent '${frontName}' missing`);
-  const names = new Set(tools.map((t) => t.name));
-  for (const ref of front.tools || []) {
-    if (!names.has(ref)) throw new Error(`front agent references unknown '${ref}'`);
-  }
+/** Ask before contacting a third-party origin. */
+function askConsent(parsed) {
+  const dialog = $("consent");
+  $("consent-detail").textContent =
+    `Allow ${parsed.origin} to provide the network '${parsed.name}'? ` +
+    `Your browser will fetch its public manifest and agent JSON. It runs on your router, not theirs.`;
+
+  return new Promise((resolve) => {
+    const allow = () => { cleanup(); dialog.close(); resolve(true); };
+    const deny = () => { cleanup(); dialog.close(); resolve(false); };
+    const cleanup = () => {
+      $("consent-allow").removeEventListener("click", allow);
+      $("consent-deny").removeEventListener("click", deny);
+      dialog.removeEventListener("cancel", deny);
+    };
+    $("consent-allow").addEventListener("click", allow);
+    $("consent-deny").addEventListener("click", deny);
+    dialog.addEventListener("cancel", deny);
+    dialog.showModal();
+  });
 }
 
-function renderNetwork(network) {
-  const front = network.tools.find((t) => t.name === network.metadata.front_man);
+/**
+ * Load a peer network into the caller's browser.
+ * No key is attached to any request sent to the peer origin.
+ */
+async function loadPeerNetwork(rawUrl) {
+  const parsed = parsePeerUrl(rawUrl);
+
+  if (state.deniedOrigins.has(parsed.origin)) {
+    throw new Error(`origin ${parsed.origin} was denied earlier in this session`);
+  }
+  if (detectCycle(state.loadedUrls, parsed.url)) {
+    throw new Error(`composition cycle: '${parsed.name}' is already loaded`);
+  }
+  if (!(await askConsent(parsed))) {
+    state.deniedOrigins.add(parsed.origin);
+    throw new Error(`origin ${parsed.origin} denied by visitor`);
+  }
+
+  checkBudget(state.budget, "descend");
+  checkBudget(state.budget, "fetch");
+  state.budget.depth -= 1; // loading is one hop, not a nested agent invocation
+
+  const manifestUrl = new URL("agent-manifest.json", parsed.base).href;
+  const manifestResponse = await fetch(manifestUrl); // no Authorization header
+  state.contactedOrigins.add(parsed.origin);
+  if (!manifestResponse.ok) {
+    throw new Error(`peer manifest returned ${manifestResponse.status}`);
+  }
+  const manifest = await manifestResponse.json();
+
+  const entry = resolveManifestEntry(manifest, parsed.name);
+  const definitionUrl = resolveDefinitionUrl(parsed.base, entry.hocon);
+  if (detectCycle(state.loadedUrls, definitionUrl)) {
+    throw new Error("composition cycle: definition already loaded");
+  }
+
+  checkBudget(state.budget, "fetch");
+  const response = await fetch(definitionUrl); // no Authorization header
+  if (!response.ok) {
+    throw new Error(`peer network definition returned ${response.status}`);
+  }
+  const definition = await response.json();
+  validateNetwork(definition, entry.front_man);
+
+  state.loadedUrls.add(parsed.url);
+  state.loadedUrls.add(definitionUrl);
+  state.networks.push({
+    name: definition.metadata?.name || parsed.name,
+    definition,
+    origin: parsed.origin,
+    url: parsed.url,
+    source: "peer",
+  });
+  state.activeIndex = state.networks.length - 1;
+  renderNetwork();
+  renderTrust();
+  return definition;
+}
+
+function renderNetwork() {
+  const network = activeNetwork();
+  if (!network) return;
+  const front = network.definition.tools.find(
+    (t) => t.name === network.definition.metadata.front_man
+  );
+
+  const select = $("network-select");
+  select.innerHTML = "";
+  state.networks.forEach((entry, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent =
+      index === state.activeIndex
+        ? `${entry.source === "peer" ? "peer" : "local"}: ${entry.name} (active)`
+        : `${entry.source === "peer" ? "peer" : "local"}: ${entry.name}`;
+    select.appendChild(option);
+  });
+  select.value = String(state.activeIndex);
+
   const graph = $("graph");
   graph.innerHTML = "";
   const node = document.createElement("span");
@@ -90,11 +199,12 @@ function renderNetwork(network) {
     arrow.textContent = "→";
     const child = document.createElement("span");
     child.className = "node";
-    child.textContent = ref;
+    child.textContent = typeof ref === "string" ? ref : ref.name || "tool";
     graph.append(arrow, child);
   }
-  $("network-badge").textContent = `${network.tools.length} agents`;
-  $("network-description").textContent = network.metadata.description;
+  $("network-badge").textContent = `${network.definition.tools.length} agents`;
+  $("network-description").textContent =
+    `${network.definition.metadata.description} · served by ${network.origin}`;
 }
 
 // ---- inference ----------------------------------------------------------
@@ -103,7 +213,7 @@ function simulatedStream(agent, messages) {
   const question = messages.filter((m) => m.role === "user").at(-1)?.content || "";
   const words = [
     "[Preview mode — no model was called. ]",
-    `The '${agent.name}' agent would ${agent.name === "reviewer" ? "review the draft" : "answer your question"}. `,
+    `The '${agent.name}' agent would answer. `,
     question ? `You said: "${question.slice(0, 90)}". ` : "",
     "Save a router profile or run Failboat locally to see a real answer.",
   ].filter(Boolean);
@@ -143,6 +253,8 @@ async function callModel(agent, messages) {
     };
   }
 
+  // The router is always the caller's. A peer cannot replace it and never
+  // receives the credential above.
   const base = trim(state.profile.routerUrl);
   const headers = { "Content-Type": "application/json" };
   const auth = authHeader();
@@ -215,7 +327,6 @@ function addMessage(who, className) {
   label.textContent = who;
   const body = document.createElement("div");
   body.className = "body";
-  body.textContent = "";
   el.append(label, body);
   $("transcript").appendChild(el);
   $("transcript").scrollTop = $("transcript").scrollHeight;
@@ -223,25 +334,26 @@ function addMessage(who, className) {
 }
 
 async function runNetwork(prompt) {
+  const network = activeNetwork();
+  if (!network) return;
   const transcript = $("transcript");
   if (transcript.querySelector(".empty")) transcript.innerHTML = "";
 
-  const userBody = addMessage("You", "user");
-  userBody.textContent = prompt;
+  addMessage("You", "user").textContent = prompt;
+  state.budget = freshBudget();
 
-  const front = state.network.tools.find(
-    (t) => t.name === state.network.metadata.front_man
+  const front = network.definition.tools.find(
+    (t) => t.name === network.definition.metadata.front_man
   );
   const messages = [{ role: "user", content: prompt }];
   let last = { servedBy: "unknown", reason: "unknown" };
 
   try {
     for (const [index, ref] of (front.tools || []).entries()) {
-      const agent = state.network.tools.find((t) => t.name === ref);
+      checkBudget(state.budget, "invoke");
+      const agent = network.definition.tools.find((t) => t.name === ref);
+      if (!agent) throw new Error(`agent '${ref}' is unavailable`);
       const body = addMessage(agent.name, "agent");
-      // Downstream agents are told about upstream output in a user message.
-      // Passing it as an assistant message makes small instruct models return
-      // an empty turn (they treat the transcript as already complete).
       const callMessages = index === 0
         ? messages
         : [
@@ -269,12 +381,12 @@ async function runNetwork(prompt) {
     }
     setServed(last.servedBy, last.reason);
   } catch (error) {
-    const body = addMessage("error", "error");
-    body.textContent = error.message;
+    addMessage("error", "error").textContent = error.message;
     setServed("none", "error");
   } finally {
     $("send").disabled = false;
     $("send").textContent = "Send";
+    renderTrust();
     refreshStatus();
   }
 }
@@ -286,6 +398,13 @@ function setServed(backend, reason) {
 }
 
 // ---- status and trust ---------------------------------------------------
+
+function renderTrust() {
+  const origins = [...state.contactedOrigins];
+  $("trust-origins").textContent = origins.length ? origins.join(", ") : "none";
+  $("trust-origins-mark").className = origins.length ? "warn" : "ok";
+  $("trust-private").textContent = "none";
+}
 
 async function refreshStatus() {
   if (state.preview) {
@@ -334,6 +453,27 @@ function setDot(id, healthy) {
 
 // ---- events -------------------------------------------------------------
 
+$("network-select").addEventListener("change", (event) => {
+  state.activeIndex = Number(event.target.value);
+  renderNetwork();
+});
+
+$("peer-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const url = $("peer-url").value.trim();
+  const status = $("peer-status");
+  status.className = "hint";
+  status.textContent = "Loading peer network…";
+  try {
+    await loadPeerNetwork(url);
+    status.className = "hint success";
+    status.textContent = `Loaded '${activeNetwork().name}' from ${activeNetwork().origin}. It is now the active network.`;
+  } catch (error) {
+    status.className = "hint error";
+    status.textContent = `Could not load peer: ${error.message}`;
+  }
+});
+
 $("byok-form").addEventListener("submit", (event) => {
   event.preventDefault();
   state.profile = {
@@ -349,6 +489,7 @@ $("byok-form").addEventListener("submit", (event) => {
   $("trust-router").textContent = state.preview
     ? "no router (preview)"
     : trim(state.profile.routerUrl);
+  renderTrust();
   refreshStatus();
 });
 
@@ -362,7 +503,7 @@ $("clear-key").addEventListener("click", () => {
 $("chat-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const prompt = $("prompt").value.trim();
-  if (!prompt || !state.network) return;
+  if (!prompt || !activeNetwork()) return;
   $("prompt").value = "";
   $("send").disabled = true;
   $("send").textContent = "Running…";
@@ -377,6 +518,7 @@ $("preview-mode").checked = state.preview;
 $("trust-router").textContent = state.preview
   ? "no router (preview)"
   : trim(state.profile.routerUrl);
-loadNetwork();
+renderTrust();
+loadLocalNetwork();
 refreshStatus();
 setInterval(refreshStatus, 10000);

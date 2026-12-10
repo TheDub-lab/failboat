@@ -8,6 +8,8 @@
 - `demo/shot-1-cloud.png` — first question, served by cloud.
 - `demo/shot-2-failover.png` — second question after a 429, served by local.
 - `demo/shot-3-preview.png` — public-page preview mode.
+- `demo/shot-4-peer-loaded.png` — a network from a second origin loaded locally.
+- `demo/shot-5-peer-answer.png` — that peer network answering on the caller's router.
 
 The recording uses a deterministic mock cloud router: it answers the first
 question, then returns 429 for the rest of the session. No real key is used.
@@ -43,7 +45,26 @@ Read at a normal pace; the pauses in the footage are deliberate.
 > contacts no model at all. Your agents, your keys, your hardware — even when
 > the cloud disappears."
 
-## Reproducing the recording
+## Optional companion clip: peer linking
+
+`demo/peer-linking.mp4` shows a second site's network loading after explicit
+consent and answering on the caller's local model. To record it:
+
+```bash
+uv run uvicorn scripts.peer_site:app --port 8002 --host 127.0.0.1
+# then run /tmp/opencode/browser/record-peer.js (Playwright)
+```
+
+Suggested narration over that clip:
+
+> "Peer sites are published as public JSON. Before my browser contacts one, it
+> tells me the origin and purpose and asks permission. Once approved, the
+> network runs here — not on the peer's server — on my router and my key. The
+> peer never receives the key, and private context is not forwarded. If I deny
+> an origin, or try to load the same network twice, the runtime fails closed
+> with a visible error."
+
+## Reproducing the main recording
 
 ```bash
 # Terminal 1: mock cloud that succeeds twice, then returns 429

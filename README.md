@@ -71,6 +71,37 @@ FAILBOAT_LOCAL_MODEL=qwen2.5:1.5b \
 uv run uvicorn failboat.app:app --port 8000
 ```
 
+## Peer linking
+
+A conforming agent site can load another site's published network into **your**
+browser and run it on **your** router. In the demo UI, enter a peer URL such as:
+
+```
+http://127.0.0.1:8002/transit
+```
+
+The last path component is the network name; the preceding path is the site base
+whose `agent-manifest.json` is fetched. Starting the included peer site:
+
+```bash
+uv run uvicorn scripts.peer_site:app --port 8002 --host 127.0.0.1
+```
+
+The runtime follows the spec's trust boundary:
+
+- **Consent first** — a dialog names the origin and purpose before any fetch.
+- **Exact name match** — a missing network fails visibly; it never picks another.
+- **Caller-owned inference** — the peer inherits your router and model. No key is
+  ever attached to a request sent to the peer origin, and peer router metadata
+  cannot override yours.
+- **Private context off** — no `sly_data` is forwarded across sites.
+- **Bounded** — remote fetches, agent invocations, composition depth, and elapsed
+  time are capped; invalid graphs, denied origins, cycles, and over-budget work
+  fail closed with visible errors.
+
+Pure protocol helpers live in `site/peer.js` and are covered by
+`node --test tests/test_peer.mjs`.
+
 ## Endpoints
 
 | Method | Path | Description |

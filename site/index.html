@@ -27,7 +27,10 @@
         <div class="panel network-panel">
           <div class="panel-head">
             <h2>Agent network</h2>
-            <span class="badge" id="network-badge">loading…</span>
+            <div class="head-actions">
+              <select id="network-select" aria-label="Active agent network" title="Active network"></select>
+              <span class="badge" id="network-badge">loading…</span>
+            </div>
           </div>
           <p class="muted" id="network-description">Reading published manifest…</p>
           <div class="graph" id="graph"></div>
@@ -74,6 +77,19 @@
         </div>
 
         <div class="panel">
+          <div class="panel-head"><h2>Link a peer site</h2></div>
+          <p class="muted">Load another site's published agents into your browser. They run on your router; the peer never gets your key.</p>
+          <form id="peer-form" class="fields">
+            <label>
+              <span>Peer network URL</span>
+              <input id="peer-url" type="url" placeholder="http://127.0.0.1:8002/transit" />
+            </label>
+            <button type="submit">Load peer</button>
+          </form>
+          <p class="hint" id="peer-status"></p>
+        </div>
+
+        <div class="panel">
           <div class="panel-head"><h2>Status</h2></div>
           <dl class="stats">
             <dt>Last served by</dt><dd id="stat-backend">—</dd>
@@ -87,8 +103,8 @@
           <div class="panel-head"><h2>Trust</h2></div>
           <ul class="trust">
             <li><span class="ok">✓</span> Key sent only to <code id="trust-router">your router</code></li>
-            <li><span class="ok">✓</span> Private context forwarded: none</li>
-            <li><span class="ok">✓</span> Peer origins contacted: none</li>
+            <li><span class="ok">✓</span> Private context forwarded: <code id="trust-private">none</code></li>
+            <li><span class="ok" id="trust-origins-mark">✓</span> Peer origins contacted: <code id="trust-origins">none</code></li>
             <li><span class="ok">✓</span> Peer cannot change your router</li>
           </ul>
         </div>
@@ -99,6 +115,20 @@
       Built for the <a href="https://cognizant-agenticweb.devpost.com/">Open Agentic Web Challenge</a>.
       Agents are described by public JSON and run in your browser.
     </footer>
+
+    <dialog id="consent" class="consent">
+      <h2>Contact another origin?</h2>
+      <p id="consent-detail"></p>
+      <ul class="consent-list">
+        <li>The peer's public manifest and agent JSON will be fetched by your browser.</li>
+        <li>The network runs here, on <strong>your</strong> router and <strong>your</strong> key.</li>
+        <li>Your key is never sent to the peer site.</li>
+      </ul>
+      <div class="row">
+        <button id="consent-allow" type="button">Allow once</button>
+        <button id="consent-deny" class="ghost" type="button">Deny</button>
+      </div>
+    </dialog>
 
     <script src="app.js" type="module"></script>
   </body>

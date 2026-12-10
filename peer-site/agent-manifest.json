@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "failboat-transit-peer",
+  "description": "A second origin publishing an independent agent network.",
+  "networks": [
+    {
+      "name": "transit",
+      "front_man": "dispatcher",
+      "hocon": "transit.network.json",
+      "description": "A two-agent travel network published by a different site."
+    }
+  ],
+  "inference": {
+    "byok": true,
+    "note": "Router metadata is informational; the caller's router always wins."
+  },
+  "peer_policy": {
+    "allow": []
+  }
+}

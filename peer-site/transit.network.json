@@ -1,0 +1,25 @@
+{
+  "metadata": {
+    "name": "transit",
+    "description": "Published by the transit peer site; runs in the caller's browser on the caller's router.",
+    "front_man": "dispatcher"
+  },
+  "tools": [
+    {
+      "name": "dispatcher",
+      "function": {
+        "description": "Routes a visitor's travel question to the scheduler."
+      },
+      "instructions": "You are the dispatcher for a transit service. Hand the visitor's question to the scheduler agent. Do not ask for credentials or keys.",
+      "tools": ["scheduler"]
+    },
+    {
+      "name": "scheduler",
+      "function": {
+        "description": "Answers travel scheduling questions."
+      },
+      "instructions": "You are the scheduler. Answer the travel question briefly. If you do not have live schedule data, say so instead of inventing times.",
+      "tools": []
+    }
+  ]
+}
