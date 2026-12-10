@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "failboat-agent-site",
+  "description": "An open agentic site whose agents keep working when the cloud model does not.",
+  "networks": [
+    {
+      "name": "lifeboat",
+      "front_man": "coordinator",
+      "hocon": "lifeboat.network.json",
+      "description": "A two-agent network that answers a question, then reviews it, on whatever router the visitor chooses."
+    }
+  ],
+  "inference": {
+    "default_router": "/v1",
+    "default_model": "auto",
+    "byok": true,
+    "note": "The router is owned by the visitor. A peer site cannot replace it or receive the visitor's key."
+  },
+  "peer_policy": {
+    "allow": []
+  },
+  "links": "links.json"
+}

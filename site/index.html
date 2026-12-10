@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Failboat — your agents, your keys, your hardware</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark">FB</span>
+        <div>
+          <h1>Failboat</h1>
+          <p>An open agentic site that keeps working when the cloud doesn't.</p>
+        </div>
+      </div>
+      <div class="health" id="health">
+        <span class="dot unknown" id="dot-primary"></span><span>cloud</span>
+        <span class="dot unknown" id="dot-local"></span><span>local</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="column main-column">
+        <div class="panel network-panel">
+          <div class="panel-head">
+            <h2>Agent network</h2>
+            <span class="badge" id="network-badge">loading…</span>
+          </div>
+          <p class="muted" id="network-description">Reading published manifest…</p>
+          <div class="graph" id="graph"></div>
+        </div>
+
+        <div class="panel chat-panel">
+          <div class="panel-head">
+            <h2>Talk to the network</h2>
+            <span class="served" id="served">not asked yet</span>
+          </div>
+          <div class="transcript" id="transcript" aria-live="polite">
+            <div class="empty">Ask something. The answer is produced by the agents below, on your chosen router.</div>
+          </div>
+          <form id="chat-form" class="composer">
+            <textarea id="prompt" rows="2" placeholder="e.g. Explain why a local model is a useful fallback." required></textarea>
+            <button type="submit" id="send">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <aside class="column side-column">
+        <div class="panel">
+          <div class="panel-head"><h2>Bring your own router</h2></div>
+          <p class="muted">Your key stays in this browser and is sent only to this router. Peer sites never see it.</p>
+          <form id="byok-form" class="fields">
+            <label>
+              <span>Router base URL</span>
+              <input id="router-url" type="url" placeholder="http://localhost:8000/v1" />
+            </label>
+            <label>
+              <span>API key <em>(optional — leave empty to go straight to local)</em></span>
+              <input id="api-key" type="password" placeholder="Bearer …" autocomplete="off" />
+            </label>
+            <label class="check">
+              <input id="preview-mode" type="checkbox" />
+              <span>Preview mode — simulate a model in the browser (no router contacted)</span>
+            </label>
+            <div class="row">
+              <button type="submit">Save profile</button>
+              <button type="button" class="ghost" id="clear-key">Clear key</button>
+            </div>
+          </form>
+          <p class="hint" id="byok-status"></p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Status</h2></div>
+          <dl class="stats">
+            <dt>Last served by</dt><dd id="stat-backend">—</dd>
+            <dt>Reason</dt><dd id="stat-reason">—</dd>
+            <dt>Requests</dt><dd id="stat-count">0</dd>
+            <dt>Local model</dt><dd id="stat-model">—</dd>
+          </dl>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Trust</h2></div>
+          <ul class="trust">
+            <li><span class="ok">✓</span> Key sent only to <code id="trust-router">your router</code></li>
+            <li><span class="ok">✓</span> Private context forwarded: none</li>
+            <li><span class="ok">✓</span> Peer origins contacted: none</li>
+            <li><span class="ok">✓</span> Peer cannot change your router</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      Built for the <a href="https://cognizant-agenticweb.devpost.com/">Open Agentic Web Challenge</a>.
+      Agents are described by public JSON and run in your browser.
+    </footer>
+
+    <script src="app.js" type="module"></script>
+  </body>
+</html>

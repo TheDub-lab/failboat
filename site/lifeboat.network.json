@@ -1,0 +1,33 @@
+{
+  "metadata": {
+    "name": "lifeboat",
+    "description": "Answer the visitor, then have a second agent review the answer. Runs on the caller's router.",
+    "front_man": "coordinator"
+  },
+  "tools": [
+    {
+      "name": "coordinator",
+      "function": {
+        "description": "The public entry point. Delegates to the responder and the reviewer."
+      },
+      "instructions": "You are the coordinator of a small agent network. Your network has two internal agents: 'responder' answers the visitor's question and 'reviewer' checks the answer. Delegate in that order. Never claim a capability you do not have, and never ask the visitor for credentials.",
+      "tools": ["responder", "reviewer"]
+    },
+    {
+      "name": "responder",
+      "function": {
+        "description": "Produces the answer to the visitor's question."
+      },
+      "instructions": "You are the responder. Answer the visitor's question clearly and concisely. If you do not know something, say so plainly.",
+      "tools": []
+    },
+    {
+      "name": "reviewer",
+      "function": {
+        "description": "Reviews the responder's answer and improves it."
+      },
+      "instructions": "You are the reviewer. You will be given a draft answer. Return a tightened final version. If the draft is already good, say so and keep it. Do not invent facts.",
+      "tools": []
+    }
+  ]
+}
