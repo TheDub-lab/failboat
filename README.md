@@ -17,7 +17,7 @@ agents should run on infrastructure the user controls, not depend on any one pro
 - **Key hygiene:** the visitor's key is read from the request and forwarded **only** to the primary.
   It is never logged, stored, put in a URL, or sent to a peer site.
 - **Honest failures:** if the local model also fails, you get a clear error — never a fake success.
-  A stream that dies *after* the first token is reported as interrupted; it cannot be failed over.
+  A stream that dies *after* the first token ends with an explicit error event (and `/status` shows `stream_interrupted`); it cannot be failed over, and the demo UI shows the answer as incomplete rather than finished.
 
 ## Quick start
 
@@ -57,6 +57,8 @@ All settings use the `FAILBOAT_` prefix and can be set in a `.env` file or the e
 | `FAILBOAT_LOCAL_BASE_URL` | `http://localhost:11434/v1` | Ollama OpenAI-compatible base URL. |
 | `FAILBOAT_LOCAL_MODEL` | `qwen2.5:1.5b` | Model used when failing over. |
 | `FAILBOAT_FIRST_TOKEN_TIMEOUT` | `8` | Seconds allowed before the first cloud token. |
+| `FAILBOAT_STREAM_IDLE_TIMEOUT` | `60` | Longest silence tolerated mid-stream. |
+| `FAILBOAT_REQUEST_TIMEOUT` | `60` | Total wait for a non-streaming cloud response. |
 | `FAILBOAT_LOCAL_FIRST_TOKEN_TIMEOUT` | `120` | Seconds allowed for a cold local model to load. |
 | `FAILBOAT_CONNECT_TIMEOUT` | `3` | Connection timeout. |
 | `FAILBOAT_FALLBACK_STATUSES` | `401,403,408,429,500,502,503,504` | Statuses that trigger failover. |

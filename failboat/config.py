@@ -54,6 +54,11 @@ class Settings:
     first_token_timeout: float = 8.0
     local_first_token_timeout: float = 120.0
     connect_timeout: float = 3.0
+    # Max silence between chunks once a stream has started. Deliberately much
+    # longer than first_token_timeout so slow-thinking models are not cut off.
+    stream_idle_timeout: float = 60.0
+    # Max wait for a complete non-streaming (stream=false) cloud response.
+    request_timeout: float = 60.0
     fallback_statuses: tuple[int, ...] = (401, 403, 408, 429, 500, 502, 503, 504)
     allowed_origins: tuple[str, ...] = (
         "http://localhost:5173",
@@ -73,6 +78,8 @@ class Settings:
             first_token_timeout=_env_float("FIRST_TOKEN_TIMEOUT", 8.0),
             local_first_token_timeout=_env_float("LOCAL_FIRST_TOKEN_TIMEOUT", 120.0),
             connect_timeout=_env_float("CONNECT_TIMEOUT", 3.0),
+            stream_idle_timeout=_env_float("STREAM_IDLE_TIMEOUT", 60.0),
+            request_timeout=_env_float("REQUEST_TIMEOUT", 60.0),
             fallback_statuses=_env_ints("FALLBACK_STATUSES", (401, 403, 408, 429, 500, 502, 503, 504)),
             allowed_origins=_env_csv(
                 "ALLOWED_ORIGINS",

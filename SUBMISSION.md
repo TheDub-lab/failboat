@@ -68,8 +68,8 @@ Events, CORS, Ollama, GitHub Pages, OpenCode.
 
 - **Technological implementation:** spec-shaped manifest and resolved agent
   graph; browser runtime with streaming, validation, and typed errors; BYOK
-  with key redaction; capability endpoint; seven automated Python tests and
-  seven Node protocol tests.
+  with key redaction; capability endpoint; fifteen automated Python tests and
+  eight Node protocol tests.
 - **Design:** a complete product surface — network graph, streaming
   transcript, live backend status, and a trust panel that shows exactly where
   the key went.

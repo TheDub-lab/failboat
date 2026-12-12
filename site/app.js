@@ -297,6 +297,7 @@ async function readStream(stream, onDelta) {
   const decoder = new TextDecoder();
   let buffer = "";
   let full = "";
+  let finished = false; // saw a finish_reason from the model
 
   while (true) {
     const { done, value } = await reader.read();
@@ -309,19 +310,27 @@ async function readStream(stream, onDelta) {
       if (!line) continue;
       const data = line.slice(5).trim();
       if (data === "[DONE]") return full;
+      let parsed;
       try {
-        const parsed = JSON.parse(data);
-        if (parsed.error) throw new Error(parsed.error.message || "stream error");
-        const delta = parsed.choices?.[0]?.delta?.content || "";
-        if (delta) {
-          full += delta;
-          onDelta(delta);
-        }
-      } catch (error) {
-        if (error.message === "stream error") throw error;
-        // Ignore non-JSON keepalive comments.
+        parsed = JSON.parse(data);
+      } catch {
+        continue; // non-JSON keepalive
       }
+      // Thrown outside the try above so a real upstream message is not swallowed.
+      if (parsed.error) throw new Error(parsed.error.message || "stream error");
+      const choice = parsed.choices?.[0];
+      const delta = choice?.delta?.content || "";
+      if (delta) {
+        full += delta;
+        onDelta(delta);
+      }
+      if (choice?.finish_reason) finished = true;
     }
+  }
+  // The stream closed without [DONE]. That is fine if the model already said
+  // it finished; otherwise the answer was cut off and must not look complete.
+  if (!finished) {
+    throw new Error("The stream ended before the model finished. The answer is incomplete.");
   }
   return full;
 }

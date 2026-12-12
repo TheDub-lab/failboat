@@ -29,6 +29,17 @@ class StatusStore:
             self.backends[backend] += 1
             self.reasons[reason] += 1
 
+    def mark_interrupted(self, backend: str) -> None:
+        """Flag that the last stream died after it had started.
+
+        Does not count as a new request; it amends the one already recorded.
+        """
+        with self._lock:
+            self.last_backend = backend
+            self.last_reason = "stream_interrupted"
+            self.last_error = "stream interrupted after first token"
+            self.reasons["stream_interrupted"] += 1
+
     def snapshot(self) -> dict[str, object]:
         with self._lock:
             return {
